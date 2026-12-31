@@ -93,7 +93,7 @@ const MAXP=6;
 
 /* ───────── Simulación (idéntica en anfitrión e invitados) ─────────
    x = distancia ladera abajo, h = altura sobre la ladera. Ajusta aquí el tacto del juego. */
-const P={W:96,H:84,V:640,G:1650,JUMP:720,JBOOST:210,LAND:.7,ACC:330,CATCH:650,DRAFT:110,STEEP:420,NIMBLE:115,GATES:10,LEN:10400,TOP:250,CEIL:212,DT:1/60};
+const P={W:96,H:84,V:640,G:1650,JUMP:720,JBOOST:210,LAND:.7,ACC:330,CATCH:650,DRAFT:110,STEEP:420,NIMBLE:115,HEAD:140,GATES:10,LEN:10400,TOP:250,CEIL:212,DT:1/60};
 const END=()=>P.GATES*P.LEN;
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 /* Pista: rocas, rampas y bifurcaciones. rt = ruta (0 suelo o abajo, 1 arriba).
@@ -188,7 +188,7 @@ function step(R,score,fx){
       const d=a.vx-b.vx; if(d>0){a.vx-=1.55*d*b.mass/M;b.vx+=1.55*d*a.mass/M;if(d>60)fx('bump',b)}
     }else{
       const head=lo.vy>60; up.h=lo.h+lo.ht; up.air=1; up.lm=.9;
-      if(head){up.vy=Math.max(up.vy,260);up.vx=Math.max(120,up.vx-310*ratio);lo.vx+=130;lo.vy=-40;fx('head',up)}
+      if(head){up.vy=Math.max(up.vy,260);up.vx=Math.max(Math.min(up.vx,P.V*.65),up.vx-P.HEAD*clamp(ratio,.5,1.4));lo.vx+=90;lo.vy=-40;fx('head',up)}
       else{up.vy=430;up.vx+=up.x>=lo.x-lo.w*.3?95:-60;lo.vx*=1-clamp(.14/ratio,.06,.3);lo.sq=1;if(lo.air)lo.vy=Math.min(lo.vy,-60);fx('stomp',up)}
     }
   }

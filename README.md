@@ -18,5 +18,5 @@ Al ser conexión directa, los jugadores de una sala pueden llegar a ver la IP de
 
 ## Ajustar
 La constante `P` del script controla el tacto: velocidad `V`, salto `JUMP`, gravedad `G`, frenazo al caer `LAND`,
-ayuda a los rezagados `CATCH`, rebufo `DRAFT`, ventaja de los grandes cuesta abajo `STEEP`, ventaja de los pequeños `NIMBLE`,
+ayuda a los rezagados `CATCH`, rebufo `DRAFT`, ventaja de los grandes cuesta abajo `STEEP`, ventaja de los pequeños `NIMBLE`, frenazo del cabezazo `HEAD`,
 número de metas `GATES` y distancia entre ellas `LEN`. Las tallas están en `SKINS`.
