@@ -2,18 +2,21 @@
 <html lang="es"><head><meta charset="utf-8">
 <title>Avalancha de mamuts</title>
 <meta name="claude:search" content="Juego de carreras de un solo botón: mamuts de distintos tamaños metidos en bloques de hielo bajan por una ladera nevada con rampas, túneles y puentes, y saltan unos sobre otros para puntuar en cada meta. Se juega solo contra bots, hasta 4 en el mismo teclado o hasta 6 online con un código de sala. Mammoth downhill party racing game.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4a2a6b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Mamuts">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#4a2a6b;color:#2b1746;font:600 16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;color-scheme:light}
+body{margin:0;background:#4a2a6b;color:#2b1746;font:600 16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;color-scheme:light;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+canvas,#hud,button,.lead,h1{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{touch-action:manipulation}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 h1,h2,button,.code{font-family:"Lilita One",Nunito,sans-serif;font-weight:400}
 h1{font-size:clamp(34px,7vw,46px);line-height:1;margin:0 0 6px;color:#fff;text-shadow:0 4px 0 #2b1746}
 h2{font-size:28px;line-height:1.1;margin:0 0 10px}
 p{margin:0 0 12px}
-.screen{position:fixed;inset:0;overflow:auto;display:flex;padding:20px}
+.screen{position:fixed;inset:0;overflow:auto;display:flex;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 [hidden]{display:none!important}
 .box{margin:auto;width:100%;max-width:460px}
 .card{background:#fff;border-radius:22px;padding:20px;box-shadow:0 8px 0 #2b1746}
@@ -38,10 +41,21 @@ li i{width:20px;height:20px;border-radius:50%;flex:none;border:2px solid #2b1746
 li .pic{position:static;width:64px;height:56px;flex:none}li button{flex:none;min-height:44px;font-size:15px;padding:4px 10px}
 li b{font-size:14px;text-align:right;margin-left:auto;font-variant-numeric:tabular-nums}
 .code{flex:none;font-size:46px;letter-spacing:.12em;line-height:1;user-select:all}
-#hud{position:fixed;inset:12px 12px auto;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
+#hud{position:fixed;inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
 #hud div{background:#fff;border-radius:12px;padding:3px 10px;font-weight:800;border-bottom:5px solid;font-size:15px}
 #hud button{pointer-events:auto;margin-left:auto;min-height:44px;font-size:15px;padding:4px 12px}
 #msg{color:#a82c17;font-weight:800;min-height:1.4em;margin:10px 0 0}
+.foot{position:sticky;bottom:-20px;background:#fff;padding:8px 0;margin-bottom:-8px}
+/* móvil en horizontal: menús en dos columnas y marcador compacto */
+@media(max-height:520px) and (min-width:560px){
+  .screen{padding-block:10px}.box{max-width:780px}.card{padding:14px 16px}
+  h1{font-size:28px;margin:0}.lead{font-size:14px;margin:0 0 6px}h2{font-size:22px;margin-bottom:6px}
+  #home .card{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-items:start}
+  #home .card>*{grid-column:1}#home .card>.col{grid-column:2;grid-row:1/span 3}#home #msg{grid-column:2;grid-row:3;align-self:end;margin:0}
+  #skins{margin:6px 0;gap:6px}#skins canvas{height:56px;object-fit:contain}#trait{margin:0;font-size:13px}
+  #opts{grid-template-columns:1fr 1fr}#hud{top:max(6px,env(safe-area-inset-top))}#hud div{font-size:13px;padding:1px 8px;border-bottom-width:4px}
+}
+@media(max-width:420px){#hud{gap:5px}#hud div{font-size:13px;padding:2px 8px}}
 </style></head><body>
 <canvas id="c" aria-label="Carrera de mamuts"></canvas>
 <div id="hud" hidden></div>
@@ -72,8 +86,9 @@ li b{font-size:14px;text-align:right;margin-left:auto;font-variant-numeric:tabul
     <label>Nivel de los bots <select id="oBots"><option value="0">Sin bots</option><option value="1">Fáciles</option><option value="2" selected>Normales</option><option value="3">Difíciles</option></select></label>
     <label><input type="checkbox" id="oRocks" checked>Rocas en la pista</label>
   </div>
+  <p id="turn" hidden>Pon el móvil en horizontal para ver mejor la pista.</p>
   <p id="wait">Esperando a que el anfitrión empiece…</p>
-  <div class="row"><button id="bLeave">Salir</button><button class="go" id="bStart">¡A correr!</button></div>
+  <div class="row foot"><button id="bLeave">Salir</button><button class="go" id="bStart">¡A correr!</button></div>
 </div></div>
 
 <div class="screen" id="res" hidden><div class="box card" style="max-width:380px">
@@ -90,6 +105,16 @@ const TRAIT=s=>s<.9?'Salta mucho y adelanta fácil, pero es fácil saltarle por 
 const BOTN=['Trompi','Colmillos','Peluso','Glacial','Pelusa','Tundra'];
 const KEYS=[['Space','Espacio'],['Enter','Enter'],['ArrowUp','↑'],['KeyA','A']];
 const MAXP=6;
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+// pantalla completa y horizontal donde el móvil lo permita (Android); iPhone lo ignora sin error
+async function mobile(){
+  if(!TOUCH)return;
+  try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation.lock('landscape')}catch{}
+}
+let wl=null;
+async function awake(){try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('contextmenu',e=>{if(e.target.tagName!=='INPUT')e.preventDefault()});
+document.addEventListener('gesturestart',e=>e.preventDefault());
 
 /* ───────── Simulación (idéntica en anfitrión e invitados) ─────────
    x = distancia ladera abajo, h = altura sobre la ladera. Ajusta aquí el tacto del juego. */
@@ -249,13 +274,13 @@ function nextRace(){
 }
 function begin(s){
   R=makeRace(s.seed,s.players.length,s.order,s.rocks,s.players.map(p=>SKINS[cleanSkin(p.skin)][2])); phase='count'; timer=3.6; pops=[];parts=[]; prevPts=s.players.map(()=>0);
-  cam.set=false; raceInfo=s; show(''); hud();
+  cam.set=false; raceInfo=s; show(''); hud(); awake();
 }
 let raceInfo=null, beep=4;
 const fx=(k,m)=>{
   const n={land:5,bump:5,stomp:9,head:12,rock:12,kick:10,super:14}[k];
   for(let i=0;i<n;i++)parts.push({x:m.x+(Math.random()-.5)*80,h:m.h+Math.random()*20,vx:m.vx*.6+(Math.random()-.5)*260,vh:Math.random()*300,l:1});
-  if(k==='head'||k==='rock')shake=6;
+  if(k==='head'||k==='rock'){shake=6;if(TOUCH&&R.m[me]===m&&!mute)try{navigator.vibrate?.(35)}catch{}}
   if(k==='head'||k==='super')pops.push({x:m.x,h:m.h+100,t:k==='head'?'¡Cabezazo!':'¡Supersalto!',l:1});
   snd(k);
 };
@@ -329,6 +354,7 @@ async function openPeer(id){
 const why=e=>e.message==='vista'?'Esta vista previa solo permite jugar solo o en el mismo teclado. Para jugar online, sube el archivo a una web (Netlify, GitHub Pages…).'
   :e.type==='peer-unavailable'?'No existe ninguna sala con ese código.':'No se pudo conectar. Revisa tu conexión e inténtalo otra vez.';
 async function host(){
+  mobile();
   save();busy(true);say('Creando sala…');
   room=Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join('');
   try{peer=await openPeer(PRE+room)}catch(e){busy(false);return say(why(e))}
@@ -365,6 +391,7 @@ const freeSkin=s=>{const t=[...players.filter(p=>!p.bot),...waiting].map(p=>p.sk
 const nextSkin=s=>{const t=players.map(p=>p.skin);do s=(s+1)%SKINS.length;while(t.includes(s));return s};
 async function join(code){
   save();code=code.trim().toUpperCase();if(code.length!==5)return say('El código tiene 5 caracteres.');
+  document.activeElement?.blur();mobile();
   busy(true);say('Entrando en la sala…');
   try{
     peer=await openPeer();
@@ -400,9 +427,11 @@ function fromHost(d){
 let hb=0,heard=0;
 function pulse(n){
   if(n-hb<1000)return; hb=n;
-  if(mode==='host'){cast({t:'hb'});for(const c of [...conns])if(n-c.seen>6000){c.bye();c.close()}}
-  if(mode==='client'){hostConn.send({t:'hb'});if(n-heard>7000)leave('Se perdió la conexión con el anfitrión.')}
+  if(mode==='host'){cast({t:'hb'});for(const c of [...conns])if(n-c.seen>10000){c.bye();c.close()}}
+  if(mode==='client'){hostConn.send({t:'hb'});if(n-heard>10000)leave('Se perdió la conexión con el anfitrión.')}
 }
+// al volver de otra app, da margen antes de decidir que se perdió la conexión
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;last=heard=performance.now();for(const c of conns)c.seen=heard;if(R&&mode!=='menu')awake()});
 addEventListener('pagehide',()=>peer?.destroy());
 function leave(t=''){
   const p=peer;peer=hostConn=null;conns=new Set();waiting=[];p?.destroy();
@@ -414,11 +443,11 @@ const busy=b=>{for(const i of['bHost','bJoin','bSolo','bLocal'])$(i).disabled=b}
 /* ───────── Pantallas ───────── */
 const canLink=location.protocol.startsWith('http');
 function lobby(){
-  R=null;show('lobby');
+  R=null;show('lobby');$('turn').hidden=!TOUCH||innerWidth>innerHeight;
   $('onlineInfo').hidden=!online;$('codeOut').textContent=room;$('bCopy').textContent=canLink?'Copiar enlace':'Copiar código';
   $('nLocal').hidden=online||players.length<2; $('opts').hidden=$('bStart').hidden=mode==='client'; 
   $('wait').hidden=mode!=='client';$('wait').textContent='Esperando a que el anfitrión empiece…';
-  $('plist').replaceChildren(...players.map((p,i)=>{const e=li(p,p.key?'Tecla '+p.key:online?(i===0?'Anfitrión':i===me?'Tú':''):'Espacio, clic o toque');
+  $('plist').replaceChildren(...players.map((p,i)=>{const e=li(p,p.key?(TOUCH?'Toca '+p.key:'Tecla '+p.key):online?(i===0?'Anfitrión':i===me?'Tú':''):TOUCH?'Toca para saltar':'Espacio o clic');
     const c=skinPic(p.skin,96,84);c.className='pic';e.firstChild.replaceWith(c);e.children[1].textContent=p.name+' · '+SKINS[p.skin][3];
     if(mode==='local'||i===me){const b=document.createElement('button');b.textContent='Cambiar';b.setAttribute('aria-label','Cambiar el mamut de '+p.name);b.onclick=()=>{if(mode==='client')hostConn.send({t:'skin'});else{p.skin=nextSkin(p.skin);lobby()}};e.append(b)}
     return e}));
@@ -428,16 +457,17 @@ function backToLobby(){players=players.filter(p=>!p.bot||false).concat(waiting);
 function local(n){
   save();mode='local';online=false;me=n>1?-2:0;
   players=Array.from({length:n},(_,i)=>i?{name:'Jugador '+(i+1),skin:(my.skin+i)%SKINS.length}:{...my});
-  if(n>1)players.forEach((p,i)=>p.key=KEYS[i][1]);
+  if(n>1)players.forEach((p,i)=>p.key=TOUCH?'zona '+(i+1):KEYS[i][1]);
   lobby();
 }
+if(TOUCH)$('bLocal').textContent='Misma pantalla';
 $('name').value=my.name;
 $('bHost').onclick=host;$('bJoin').onclick=()=>join($('code').value);
 $('code').onkeydown=e=>{if(e.key==='Enter')join($('code').value)};
 $('bSolo').onclick=()=>local(1);$('bLocal').onclick=()=>local(+$('count').value);
 $('count').onchange=()=>local(+$('count').value);
 $('bLeave').onclick=()=>leave();$('bAgain').onclick=backToLobby;
-$('bStart').onclick=e=>{e.target.blur();opt={races:+$('oRaces').value,bots:+$('oBots').value,rocks:$('oRocks').checked};startCup()};
+$('bStart').onclick=e=>{e.target.blur();mobile();opt={races:+$('oRaces').value,bots:+$('oBots').value,rocks:$('oRocks').checked};startCup()};
 $('bCopy').onclick=async()=>{
   const t=canLink?location.href.split('#')[0]+'#'+room:room;
   try{await navigator.clipboard.writeText(t);$('bCopy').textContent='¡Copiado!'}catch{$('bCopy').textContent='Cópialo a mano'}
@@ -479,8 +509,8 @@ function snd(k){
 
 /* ───────── Dibujo ───────── */
 const cv=$('c'),g=cv.getContext('2d');let W,H,D;
-const size=()=>{D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D};
-addEventListener('resize',size);size();
+const size=()=>{D=Math.min(2,devicePixelRatio||1);W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;cv.width=W*D;cv.height=H*D};
+new ResizeObserver(size).observe(cv);addEventListener('resize',size);size();addEventListener('resize',()=>{$('turn').hidden=!TOUCH||innerWidth>innerHeight});
 const cam={x:0,y:0,z:1,set:false};
 const ground=x=>groundOf(R,x);
 const slope=x=>Math.atan((ground(x+20)-ground(x-20))/40);
@@ -518,7 +548,7 @@ function ridge(col,base,amp,par,wl){
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 /* Cámara: aleja o acerca lo necesario para que TODOS los mamuts estén siempre en pantalla. */
 function aim(dt){
-  const top=mode==='menu'?0:$('hud').offsetHeight+16, bot=mode==='menu'?0:44, vh=H-top-bot, base=Math.min(W/900,H/560,1.25);
+  const top=mode==='menu'?0:$('hud').offsetTop+$('hud').offsetHeight+4, bot=mode==='menu'?0:44, vh=H-top-bot, base=Math.min(W/(W<H?680:900),H/560,1.25);
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const m of R.m){const y=ground(m.x)-m.h;x0=Math.min(x0,m.x-m.w*.8);x1=Math.max(x1,m.x+m.w*.8);y0=Math.min(y0,y-125*m.s-26/cam.z);y1=Math.max(y1,y+24)}
   const ahead=430, fit=(w,h)=>Math.min(base,(W-24)/w,vh/h);
@@ -610,6 +640,11 @@ function draw(dt){
   const end=END(),bw=Math.min(420,W-40),bx=(W-bw)/2,by=H-26;g.fillStyle='#2b1746';g.beginPath();g.roundRect(bx-8,by-7,bw+16,14,7);g.fill();
   for(let i=1;i<=P.GATES;i++){g.fillStyle=i===P.GATES?'#ff5a3c':'#ffd34d';g.fillRect(bx+bw*i/P.GATES-2,by-7,4,14)}
   R.m.forEach((m,i)=>{g.fillStyle=SKINS[cleanSkin(raceInfo.players[i].skin)][0];g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.arc(bx+bw*Math.min(1,m.x/end),by,i===me?10:7,0,7);g.fill();g.stroke()});
+  // varios jugadores en la misma pantalla táctil: cada uno tiene su franja
+  if(me===-2&&TOUCH){const n=players.filter(p=>p.key).length;for(let i=0;i<n;i++){const x=W*i/n;
+    g.globalAlpha=phase==='count'?.45:.1;g.fillStyle=SKINS[players[i].skin][0];g.fillRect(x+2,0,W/n-4,H);g.globalAlpha=1;
+    if(phase==='count'){g.font='20px "Lilita One",sans-serif';g.textAlign='center';g.lineWidth=5;g.strokeStyle='#2b1746';g.fillStyle='#fff';g.strokeText(players[i].name,x+W/n/2,H-50,W/n-8);g.fillText(players[i].name,x+W/n/2,H-50,W/n-8)}}}
+  if(me>=0&&TOUCH&&phase==='count'&&raceNo<2){g.font='22px "Lilita One",sans-serif';g.textAlign='center';g.lineWidth=5;g.strokeStyle='#2b1746';g.fillStyle='#fff';const t='Toca la pantalla para saltar';g.strokeText(t,W/2,H-50);g.fillText(t,W/2,H-50)}
   const big=t=>{g.font=Math.min(120,W/5)+'px "Lilita One",sans-serif';g.textAlign='center';g.lineWidth=18;g.lineJoin='round';g.strokeStyle='#2b1746';g.fillStyle='#fff';g.strokeText(t,W/2,H*.38);g.fillText(t,W/2,H*.38)};
   if(phase==='count')big(String(Math.max(1,Math.ceil(timer-.6)))); else if(phase==='race'&&R.tick<45)big('¡Ya!');
   if(me===-1&&phase==='race'){g.font='22px "Lilita One",sans-serif';g.textAlign='center';g.fillStyle='#fff';g.fillText('Estás mirando: entras en la próxima partida',W/2,H-50)}

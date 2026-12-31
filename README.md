@@ -16,6 +16,10 @@ Al ser conexión directa, los jugadores de una sala pueden llegar a ver la IP de
 - **Rampas:** te lanzan solas; si además saltas en su parte alta, haces un supersalto.
 - **Bifurcaciones:** si llegas saltando vas por arriba (cima o puente); si llegas rodando, por abajo (túnel o rocas).
 
+## En el móvil
+Toca la pantalla para saltar. Mejor en horizontal: en Android se pone solo a pantalla completa; en iPhone, usa **Compartir → Añadir a pantalla de inicio**.
+Con «Misma pantalla», cada jugador toca su franja. Si creas la sala desde un móvil, no cambies de app: la partida se pararía.
+
 ## Ajustar
 La constante `P` del script controla el tacto: velocidad `V`, salto `JUMP`, gravedad `G`, frenazo al caer `LAND`,
 ayuda a los rezagados `CATCH`, rebufo `DRAFT`, ventaja de los grandes cuesta abajo `STEEP`, ventaja de los pequeños `NIMBLE`, frenazo del cabezazo `HEAD`,
