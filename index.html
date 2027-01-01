@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Avalancha de mamuts</title>
-<meta name="claude:search" content="Juego de carreras de un solo botón: mamuts de distintos tamaños metidos en bloques de hielo bajan por una ladera nevada con rampas, túneles y puentes, y saltan unos sobre otros para puntuar en cada meta. Se juega solo contra bots, hasta 4 en el mismo teclado o hasta 6 online con un código de sala. Mammoth downhill party racing game.">
+<meta name="claude:search" content="Juego de carreras de un solo botón: mamuts de distintos tamaños metidos en bloques de hielo bajan por una ladera nevada con rampas, túneles y puentes, y saltan unos sobre otros para puntuar en cada meta. Se juega solo contra bots, hasta 4 en el mismo teclado o hasta 8 online con un código de sala. Mammoth downhill party racing game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4a2a6b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Mamuts">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
@@ -44,7 +44,10 @@ li b{font-size:14px;text-align:right;margin-left:auto;font-variant-numeric:tabul
 #hud{position:fixed;inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
 #hud div{background:#fff;border-radius:12px;padding:3px 10px;font-weight:800;border-bottom:5px solid;font-size:15px}
 #hud button{pointer-events:auto;margin-left:auto;min-height:44px;font-size:15px;padding:4px 12px}
+#net{position:fixed;left:50%;top:40%;translate:-50% 0;background:#fff;border-radius:14px;padding:12px 18px;font-weight:800;z-index:5;text-align:center}
+#hud span{display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 #msg{color:#a82c17;font-weight:800;min-height:1.4em;margin:10px 0 0}
+#bAgain{position:sticky;bottom:0}
 .foot{position:sticky;bottom:-20px;background:#fff;padding:8px 0;margin-bottom:-8px}
 /* móvil en horizontal: menús en dos columnas y marcador compacto */
 @media(max-height:520px) and (min-width:560px){
@@ -59,6 +62,7 @@ li b{font-size:14px;text-align:right;margin-left:auto;font-variant-numeric:tabul
 </style></head><body>
 <canvas id="c" aria-label="Carrera de mamuts"></canvas>
 <div id="hud" hidden></div>
+<div id="net" role="status" hidden></div>
 
 <div class="screen" id="home"><div class="box">
   <h1>Avalancha de mamuts</h1>
@@ -104,7 +108,7 @@ const SKINS=[['#a5532a','gorro',.6,'Pulga'],['#3d7fd6','casco',.72,'Canijo'],['#
 const TRAIT=s=>s<.9?'Salta mucho y adelanta fácil, pero es fácil saltarle por encima.':s<1.15?'Equilibrado: salta bien y aguanta los empujones.':'Gana velocidad cuesta abajo y no hay quien lo mueva, pero salta poco y regala rebufo.';
 const BOTN=['Trompi','Colmillos','Peluso','Glacial','Pelusa','Tundra'];
 const KEYS=[['Space','Espacio'],['Enter','Enter'],['ArrowUp','↑'],['KeyA','A']];
-const MAXP=6;
+const MAXP=8;
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 // pantalla completa y horizontal donde el móvil lo permita (Android); iPhone lo ignora sin error
 async function mobile(){
@@ -265,11 +269,13 @@ function startCup(){
 }
 function nextRace(){
   raceNo++;
+  // quien esperaba sitio entra ahora
+  for(const p of waiting.splice(0,MAXP-players.length)){players.push(p);total.push(0)}
   // el que va último sale delante; en la primera carrera, al azar
   const order=players.map((_,i)=>i), rnd=order.map(()=>Math.random());
   order.sort((a,b)=>total[b]-total[a]||rnd[a]-rnd[b]);
   const s={t:'start',seed:Math.random()*1e9|0,order,rocks:opt.rocks,players:pub(),raceNo,races:opt.races,total};
-  players.forEach((p,i)=>p.conn&&p.conn.send({...s,me:i}));
+  players.forEach((p,i)=>tx(p.conn,{...s,me:i}));
   begin(s);
 }
 function begin(s){
@@ -300,12 +306,15 @@ function tick(){
     }else if(isAuth()&&raceNo<opt.races){timer-=P.DT;if(timer<=0)nextRace()}
     R.m.forEach((m,i)=>{if(m.pts!==prevPts[i]){pops.push({x:m.x,h:m.h+130*m.s,t:'+'+(m.pts-prevPts[i]),l:1.4,c:SKINS[raceInfo.players[i].skin][0]});if(i===me)snd('gate');prevPts[i]=m.pts;hud()}});
   }
-  if(mode==='host'&&R.tick%3===0&&phase!=='count')
-    cast({t:'s',g:R.gates,m:R.m.map(m=>[m.x,m.h,m.vx,m.vy,m.pts,m.gate,m.place,m.ob,m.air,m.rt].map(v=>Math.round(v*10)/10))});
+  if(mode==='host'&&R.tick%3===0&&phase!=='count'){
+    const snap={t:'s',n:raceNo,g:R.gates,m:R.m.map(m=>[m.x,m.h,m.vx,m.vy,m.pts,m.gate,m.place,m.ob,m.air,m.rt].map(v=>Math.round(v*10)/10))};
+    for(const c of conns)if(!c.relay)tx(c,snap);
+    if(R.tick%6===0)for(const r of new Set([...conns].filter(c=>c.relay).map(c=>c.slot)))r.pub('/all',snap);
+  }
 }
 function endRace(){
   phase='res';timer=7; total=total.map((t,i)=>t+R.m[i].pts);
-  const msg={t:'res',total,pts:R.m.map(m=>m.pts),last:raceNo>=opt.races,raceNo}; cast(msg); results(msg);
+  const msg={t:'res',total,pts:R.m.map(m=>m.pts),last:raceNo>=opt.races,raceNo}; lastRes=msg; cast(msg); results(msg);
 }
 function results(d){
   phase='res';
@@ -320,7 +329,7 @@ function results(d){
 function li(p,right){const e=document.createElement('li'),i=document.createElement('i'),s=document.createElement('span'),b=document.createElement('b');i.style.background=SKINS[cleanSkin(p.skin)][0];s.textContent=p.name;b.textContent=right;e.append(i,s,b);return e}
 function hud(){
   if(!R)return; const h=$('hud'),ps=raceInfo.players;
-  const els=ps.map((p,i)=>{const d=document.createElement('div');d.style.borderColor=SKINS[cleanSkin(p.skin)][0];d.textContent=`${p.name} ${R.m[i].pts}`;return d});
+  const els=ps.map((p,i)=>{const d=document.createElement('div');d.style.borderColor=SKINS[cleanSkin(p.skin)][0];const n=document.createElement('span');n.textContent=p.name;d.append(n,' '+R.m[i].pts);return d});
   const b=document.createElement('button');b.textContent='Salir';b.onclick=()=>leave();
   const m=document.createElement('button');m.style.marginLeft=0;m.textContent=mute?'Activar sonido':'Silenciar';m.onclick=()=>{mute=!mute;hud()};
   h.replaceChildren(...els,b,m); h.hidden=false;
@@ -328,113 +337,226 @@ function hud(){
 function doJump(i){
   if(phase!=='race'||!R||!R.m[i])return;
   if(hop(R.m[i])&&mode==='client')myJumpAt=performance.now();
-  if(mode==='client')hostConn.send({t:'j'});
+  if(mode==='client')tx(hostConn,{t:'j'});
 }
 
-/* ───────── Red: conexión directa entre navegadores con PeerJS; el anfitrión manda ───────── */
-let peer=null, hostConn=null, room='';
-const PRE='avalancha-mamuts-v2-', ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const cast=d=>{if(mode==='host')for(const c of conns)c.open&&c.send(d)};
-let conns=new Set();
-const say=t=>$('msg').textContent=t;
+/* ───────── Red ─────────
+   El navegador del anfitrión lleva la partida. Cada invitado intenta primero una conexión directa (PeerJS/WebRTC);
+   si su red no la permite, entra a través de un servidor MQTT público que solo reenvía mensajes. */
+let peer=null, hostConn=null, room='', conns=new Set(), waiting=[], relays=[], lastRes=null, joining=false, session=0;
+const VER='v3', PRE='avalancha-mamuts-'+VER+'-', ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const RELAYS=window.RELAY_URLS||['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const PEER=window.PEER_OPTS||{config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
+const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>ABC[b%32]).join('');
+// identidad de esta pestaña: permite recuperar tu mamut si se corta la conexión
+let uid=rid(14);try{uid=sessionStorage.getItem('uid')||uid;sessionStorage.setItem('uid',uid)}catch{}
+const say=t=>$('msg').textContent=t, net=t=>{$('net').hidden=!t;$('net').textContent=t};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const limit=(p,ms)=>Promise.race([p,sleep(ms).then(()=>{throw Error('red')})]);
+const tx=(c,d)=>{try{if(c&&c.open)c.send(d)}catch{}};
+function cast(d){
+  if(mode!=='host')return;
+  const used=new Set();
+  for(const c of conns)if(c.relay)used.add(c.slot);else tx(c,d);
+  for(const s of used)s.pub('/all',d);               // un solo envío para todos los que van por ese servidor
+}
+
+/* Cliente MQTT mínimo (solo QoS 0) sobre WebSocket */
+function mqtt(url,topics,onmsg){
+  return new Promise((ok,no)=>{
+    const ws=new WebSocket(url,'mqtt'),E=new TextEncoder,D=new TextDecoder;ws.binaryType='arraybuffer';
+    const str=s=>{const b=E.encode(s);return[b.length>>8,b.length&255,...b]};
+    const pkt=(h,b)=>{const l=[];let n=b.length;do{let x=n%128;n=n/128|0;l.push(n?x|128:x)}while(n);if(ws.readyState===1)ws.send(new Uint8Array([h,...l,...b]))};
+    let buf=new Uint8Array(0),ping;
+    const api={pub:(t,d)=>pkt(0x30,[...str(t),...E.encode(JSON.stringify(d))]),close:()=>{api.onclose=null;setTimeout(()=>ws.close(),200)},onclose:null,get open(){return ws.readyState===1}};
+    ws.onopen=()=>pkt(0x10,[...str('MQTT'),4,2,0,90,...str('mam'+rid(16))]);
+    ws.onerror=()=>no(Error('red'));
+    ws.onclose=()=>{clearInterval(ping);no(Error('red'));api.onclose?.()};
+    ws.onmessage=e=>{
+      const a=new Uint8Array(e.data),j=new Uint8Array(buf.length+a.length);j.set(buf);j.set(a,buf.length);buf=j;
+      for(;;){
+        let i=1,n=0,m=1,b;do{if(i>=buf.length)return;b=buf[i++];n+=(b&127)*m;m*=128}while(b&128);
+        if(buf.length<i+n)return; const h=buf[0]>>4,p=buf.subarray(i,i+n);buf=buf.slice(i+n);
+        if(h===2){if(p[1])return no(Error('red'));pkt(0x82,[0,1,...topics.flatMap(t=>[...str(t),0])])}
+        if(h===9){ping=setInterval(()=>pkt(0xC0,[]),30000);ok(api)}
+        if(h===3){const tl=p[0]*256+p[1];let d;try{d=JSON.parse(D.decode(p.subarray(2+tl)))}catch{continue}onmsg(d,D.decode(p.subarray(2,2+tl)))}
+      }
+    };
+  });
+}
+
 function loadPeer(){
   if(window.Peer)return Promise.resolve();
   return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';s.onload=ok;s.onerror=()=>{s.remove();no(Error('red'))};document.head.append(s)});
 }
 async function openPeer(id){
-  if(window.claude)throw Error('vista');
-  await loadPeer();
-  return new Promise((ok,no)=>{
-    const p=id?new Peer(id,window.PEER_OPTS||{}):new Peer(window.PEER_OPTS||{});
-    const t=setTimeout(()=>{p.destroy();no(Error('red'))},15000);
-    p.on('open',()=>{clearTimeout(t);ok(p)});
-    p.on('error',e=>{clearTimeout(t);no(e)});
-  });
+  await limit(loadPeer(),8000);
+  const p=id?new Peer(id,PEER):new Peer(PEER);
+  try{await limit(new Promise((ok,no)=>{p.on('open',ok);p.on('error',no)}),8000);return p}catch(e){p.destroy();throw e}
 }
-const why=e=>e.message==='vista'?'Esta vista previa solo permite jugar solo o en el mismo teclado. Para jugar online, sube el archivo a una web (Netlify, GitHub Pages…).'
-  :e.type==='peer-unavailable'?'No existe ninguna sala con ese código.':'No se pudo conectar. Revisa tu conexión e inténtalo otra vez.';
+const why=e=>e.message==='vista'?'Esta vista previa solo permite jugar solo o en la misma pantalla. Para jugar online, abre la web del juego.'
+  :e.type==='peer-unavailable'||e.message==='nadie'?'Esa sala no responde. Revisa el código y pide al anfitrión que tenga el juego abierto en pantalla.':'No se pudo conectar. Revisa tu conexión e inténtalo otra vez.';
+
+/* ── Anfitrión ── */
 async function host(){
   mobile();
-  save();busy(true);say('Creando sala…');
-  room=Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join('');
-  try{peer=await openPeer(PRE+room)}catch(e){busy(false);return say(why(e))}
-  busy(false);say('');mode='host';online=true;me=0;conns=new Set();
-  players=[{...my}];
-  // si se corta el servidor de encuentro, reconecta para que sigan pudiendo entrar amigos
-  const p=peer;p.on('disconnected',()=>{setTimeout(()=>{if(p===peer&&!p.destroyed)try{p.reconnect()}catch{}},2000)});
-  peer.on('connection',c=>{
-    c.seen=performance.now();
-    c.on('data',d=>{
-      if(!d||typeof d!=='object')return; c.seen=performance.now();
-      if(d.t==='hi'&&!conns.has(c)){
-        if(players.filter(p=>!p.bot).length+waiting.length>=MAXP){c.send({t:'full'});return}
-        conns.add(c); const p={name:cleanName(d.name),skin:freeSkin(cleanSkin(d.skin)),conn:c};
-        if(R){waiting.push(p);c.send({...raceInfo,me:-1,late:true});}
-        else{players.push(p);lobby()}
-      }
-      if(d.t==='skin'&&!R){const p=players.find(p=>p.conn===c);if(p){p.skin=nextSkin(p.skin);lobby()}}
-      if(d.t==='j'){const i=players.findIndex(p=>p.conn===c);if(i>=0)doJump(i)}
-    });
-    const bye=()=>{
-      if(!conns.delete(c))return; waiting=waiting.filter(p=>p.conn!==c);
-      const i=players.findIndex(p=>p.conn===c); if(i<0)return;
-      if(R){players[i].bot=true;players[i].conn=null}else{players.splice(i,1);lobby()}
-    };
-    c.bye=bye;c.on('close',bye);c.on('error',bye);
-    c.on('iceStateChanged',s=>{if(s==='failed'||s==='closed')bye()});
-  });
-  lobby();
+  save();if(window.claude)return say(why(Error('vista')));
+  busy(true);say('Creando sala…');
+  room=rid(5); const code=room, mine=++session; conns=new Set();waiting=[];
+  relays=RELAYS.map(url=>({url,link:null,by:new Map(),pub(t,d){if(this.link?.open)this.link.pub(PRE+code+t,d)}}));
+  const ways=[openPeer(PRE+code).then(p=>{if(mine!==session)return p.destroy();listenPeer(p)}),...relays.map(s=>listenRelay(s,code,mine))];
+  try{await Promise.any(ways)}catch{busy(false);session++;return say(why(Error('red')))}
+  await Promise.race([Promise.allSettled(ways),sleep(2500)]);   // da un momento a las demás vías
+  busy(false);say('');mode='host';online=true;me=0;
+  players=[{...my,uid}];lobby();
 }
-let waiting=[];
-// si alguien ya lleva ese mamut, asigna el siguiente libre
-const freeSkin=s=>{const t=[...players.filter(p=>!p.bot),...waiting].map(p=>p.skin);while(t.includes(s))s=(s+1)%SKINS.length;return s};
-const nextSkin=s=>{const t=players.map(p=>p.skin);do s=(s+1)%SKINS.length;while(t.includes(s));return s};
+function listenPeer(p){
+  peer=p;
+  // si se corta el servidor de encuentro, reconecta para que sigan pudiendo entrar amigos
+  p.on('disconnected',()=>setTimeout(()=>{if(p===peer&&!p.destroyed&&p.disconnected)try{p.reconnect()}catch{}},2000));
+  p.on('connection',c=>{
+    c.seen=performance.now();c.on('data',d=>heardFrom(c,d));
+    c.on('close',()=>gone(c));c.on('error',()=>{if(!c.open)gone(c)});c.on('iceStateChanged',s=>{if(s==='failed'||s==='closed')gone(c)});
+  });
+}
+async function listenRelay(s,code,mine){
+  const link=await limit(mqtt(s.url,[PRE+code+'/h'],m=>{
+    const f=String(m?.f||'').slice(0,20); if(!f||!s.by.has(f)&&s.by.size>40)return;
+    let c=s.by.get(f); if(!c){c={relay:true,open:true,slot:s,send:d=>s.pub('/c/'+f,d),close(){this.open=false;s.by.delete(f)}};s.by.set(f,c)}
+    heardFrom(c,m.d);
+  }),8000);
+  if(mine!==session)return link.close();
+  s.link=link; const again=()=>setTimeout(()=>{if(mine===session)listenRelay(s,code,mine).catch(again)},3000);
+  link.onclose=again;
+}
+function heardFrom(c,d){
+  if(mode!=='host'||!d||typeof d!=='object')return; c.seen=performance.now();
+  if(d.t==='hi')return hello(c,d);
+  if(!conns.has(c)){if(c.relay)tx(c,{t:'who'});return}
+  const i=players.findIndex(p=>p.conn===c);
+  if(d.t==='bye')gone(c);
+  else if(d.t==='j'&&i>=0)doJump(i);
+  else if(d.t==='skin'&&!R&&i>=0){players[i].skin=nextSkin(players[i].skin);lobby()}
+}
+function hello(c,d){
+  const id=String(d.uid||'').slice(0,20), old=[...players,...waiting].find(p=>id&&p.uid===id&&p!==players[0]);
+  if(old){ // vuelve alguien que ya estaba: recupera su sitio
+    const prev=old.conn; old.conn=c;old.bot=false;conns.add(c);
+    if(prev&&prev!==c){conns.delete(prev);try{prev.close()}catch{}}
+    return R?catchUp(old):lobby();
+  }
+  if(players.filter(p=>!p.bot).length+waiting.length>=MAXP)return tx(c,{t:'full'});
+  conns.add(c); const p={name:cleanName(d.name),skin:freeSkin(cleanSkin(d.skin)),conn:c,uid:id};
+  if(!R){players.push(p);return lobby()}
+  // partida en marcha: ocupa el sitio de un bot; si no hay, entra en la siguiente carrera
+  let i=players.findIndex(q=>q.bot&&!q.uid); if(i<0)i=players.findIndex(q=>q.bot);
+  if(i>=0){p.skin=players[i].skin;players[i]=p}else waiting.push(p);
+  catchUp(p);
+}
+function catchUp(p){
+  raceInfo.players=pub().slice(0,R.m.length);hud();cast({t:'names',players:raceInfo.players});
+  tx(p.conn,{...raceInfo,me:players.indexOf(p),late:phase!=='count'});
+  if(phase==='res'&&lastRes)tx(p.conn,lastRes);
+}
+function gone(c){
+  if(!conns.delete(c))return; try{c.close()}catch{} waiting=waiting.filter(p=>p.conn!==c);
+  const i=players.findIndex(p=>p.conn===c); if(i<0)return;
+  if(R){players[i].bot=true;players[i].conn=null}else{players.splice(i,1);lobby()}   // en carrera, un bot le guarda el sitio
+}
+// si alguien ya lleva ese mamut, asigna el siguiente libre (hay tantos mamuts como plazas)
+const freeSkin=s=>{const t=[...players.filter(p=>!p.bot),...waiting].map(p=>p.skin);for(let k=0;k<SKINS.length&&t.includes(s);k++)s=(s+1)%SKINS.length;return s};
+const nextSkin=s=>{const t=players.map(p=>p.skin);for(let k=1;k<SKINS.length;k++)if(!t.includes((s+k)%SKINS.length))return(s+k)%SKINS.length;return s};
+
+/* ── Invitado ── */
+async function viaPeer(code){
+  const p=await openPeer();
+  try{
+    const c=p.connect(PRE+code,{reliable:true});
+    await limit(new Promise((ok,no)=>{c.on('open',ok);c.on('error',no);p.on('error',no)}),9000);
+    c.on('data',d=>{if(hostConn===c||joining)fromHost(d)});
+    const bye=()=>{if(hostConn===c)lost()};
+    c.on('close',bye);c.on('iceStateChanged',s=>{if(s==='failed')bye()});
+    c.owner=p; return c;
+  }catch(e){p.destroy();throw e}
+}
+async function viaRelay(code){
+  const tries=RELAYS.map(async url=>{
+    let hear,c; const answered=new Promise(r=>hear=r);
+    const link=await limit(mqtt(url,[PRE+code+'/c/'+uid,PRE+code+'/all'],(d,t)=>{
+      if(d?.t==='who')return tx(c,hi()); if(!t.endsWith('/all'))hear(); if(hostConn===c)fromHost(d);else if(!t.endsWith('/all'))c.early=d}),8000);
+    c={relay:true,early:null,get open(){return link.open},send:d=>link.pub(PRE+code+'/h',{f:uid,d}),close:()=>link.close()};
+    link.onclose=()=>{if(hostConn===c)lost()};
+    c.ask=()=>c.send({t:'ping'}); c.ask();const iv=setInterval(c.ask,1500);
+    try{await limit(answered,9000);return c}catch{link.close();throw Error('nadie')}finally{clearInterval(iv)}
+  });
+  let won=null; tries.forEach(t=>t.then(c=>{if(won&&won!==c)c.close()},()=>{}));
+  try{return won=await Promise.any(tries)}catch(e){throw e.errors?.find(x=>x.message==='nadie')||Error('red')}
+}
+const hi=()=>({t:'hi',name:my.name,skin:my.skin,uid});
+async function connectTo(code){
+  // primero la directa; si falla o tarda más de 5 s, prueba también por servidor y se queda con la que llegue antes
+  const mine=session; let direct=false,c;
+  const a=viaPeer(code).then(x=>{direct=true;return x});
+  const b=Promise.race([a.catch(()=>{}),sleep(5000)]).then(()=>{if(direct||mine!==session)throw Error('red');return viaRelay(code)});
+  const drop=x=>{x.close();x.owner&&setTimeout(()=>x.owner.destroy(),300)};
+  for(const t of[a,b])t.then(x=>{if(c!==x&&(c||mine!==session))drop(x)},()=>{});
+  try{const x=await Promise.any([a,b]);if(c===undefined)c=x}catch(e){throw e.errors.find(x=>x.type==='peer-unavailable'||x.message==='nadie')||Error('red')}
+  if(mine!==session){drop(c);throw Error('cancelado')}
+  peer=c.owner||null;hostConn=c;heard=performance.now();tx(c,hi());
+}
 async function join(code){
   save();code=code.trim().toUpperCase();if(code.length!==5)return say('El código tiene 5 caracteres.');
+  if(window.claude)return say(why(Error('vista')));
   document.activeElement?.blur();mobile();
-  busy(true);say('Entrando en la sala…');
-  try{
-    peer=await openPeer();
-    const c=peer.connect(PRE+code,{reliable:true});
-    await new Promise((ok,no)=>{setTimeout(()=>no(Error('red')),15000);c.on('open',ok);c.on('error',no);peer.on('error',no)});
-    hostConn=c;heard=performance.now();room=code;mode='client';online=true;R=null;
-    c.on('data',fromHost);
-    const bye=()=>{if(hostConn===c)leave('Se perdió la conexión con el anfitrión.')};
-    c.on('close',bye);c.on('iceStateChanged',s=>{if(s==='failed')bye()});
-    c.send({t:'hi',name:my.name,skin:my.skin});say('');
-  }catch(e){peer?.destroy();peer=null;say(why(e))}
-  busy(false);
+  busy(true);say('Entrando en la sala…');session++;joining=true;
+  try{await connectTo(code);room=code;mode='client';online=true;R=null;say('')}
+  catch(e){say(why(e))}
+  joining=false;busy(false);
 }
+async function lost(){   // se cortó: intenta volver sin perder el sitio
+  if(mode!=='client'||joining)return;
+  joining=true;const mine=session;dropNet();net('Conexión perdida. Reconectando…');
+  for(let k=0;k<3&&mine===session;k++){
+    try{await connectTo(room);net('');joining=false;return}catch{}
+    await sleep(1000);
+  }
+  if(mine===session)leave('Se perdió la conexión con el anfitrión.');
+}
+function dropNet(){const p=peer,h=hostConn;peer=hostConn=null;try{h?.close()}catch{}setTimeout(()=>p?.destroy(),300)}
 function fromHost(d){
-  heard=performance.now();
+  if(!d||typeof d!=='object')return; heard=performance.now();
   if(d.t==='full')return leave('La sala está llena.');
+  if(d.t==='bye')return leave('El anfitrión ha cerrado la sala.');
   if(d.t==='lobby'){R=null;players=d.players;opt=d.opt;me=d.me;lobby()}
-  if(d.t==='start'){me=d.me;begin(d);if(d.late){phase='race'}}
+  if(d.t==='start'){me=d.me;players=[];begin(d);if(d.late){phase='race';R.fresh=true}}
+  if(d.t==='names'&&R){raceInfo.players=d.players;hud()}
   if(d.t==='res'&&R)results(d);
-  if(d.t==='s'&&R){
+  if(d.t==='s'&&R&&d.n===raceInfo.raceNo&&d.m.length===R.m.length){
     if(phase==='count')phase='race';
     R.gates=d.g;
     d.m.forEach((a,i)=>{
-      const m=R.m[i]; if(!m)return;
-      const dx=a[0]-m.x; m.x=Math.abs(dx)>350?a[0]:m.x+dx*.25;
+      const m=R.m[i], dx=a[0]-m.x; m.x=Math.abs(dx)>350?a[0]:m.x+dx*.25;
       // mi propio salto se ve al instante: ignora un momento la altura (aún antigua) del anfitrión
-      if(i!==me||performance.now()-myJumpAt>280){m.vx=a[2];m.vy=a[3];m.air=a[8];m.rt=a[9];m.h=m.air?m.h+(a[1]-m.h)*.5:floorAt(R,m.x,m.rt)}
-      m.pts=a[4];m.gate=a[5];m.place=a[6];m.ob=a[7];
+      if(i!==me||performance.now()-myJumpAt>(hostConn?.relay?500:280)){m.vx=a[2];m.vy=a[3];m.air=a[8];m.rt=a[9];m.h=m.air?m.h+(a[1]-m.h)*.5:floorAt(R,m.x,m.rt)}
+      m.pts=a[4];m.gate=a[5];m.place=a[6];m.ob=a[7]; if(R.fresh)prevPts[i]=m.pts;
     });
+    if(R.fresh){R.fresh=false;cam.set=false;hud()}
   }
 }
-// latido: si alguien cierra la pestaña de golpe o pierde la red, no se queda colgada la sala
+// latido: detecta a quien cierra la pestaña de golpe o pierde la red
 let hb=0,heard=0;
 function pulse(n){
   if(n-hb<1000)return; hb=n;
-  if(mode==='host'){cast({t:'hb'});for(const c of [...conns])if(n-c.seen>10000){c.bye();c.close()}}
-  if(mode==='client'){hostConn.send({t:'hb'});if(n-heard>10000)leave('Se perdió la conexión con el anfitrión.')}
+  if(mode==='host'){cast({t:'hb'});for(const c of [...conns])if(n-c.seen>8000)gone(c)}
+  if(mode==='client'&&!joining){tx(hostConn,{t:'hb'});if(n-heard>8000)lost()}
 }
 // al volver de otra app, da margen antes de decidir que se perdió la conexión
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;last=heard=performance.now();for(const c of conns)c.seen=heard;if(R&&mode!=='menu')awake()});
-addEventListener('pagehide',()=>peer?.destroy());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;last=heard=performance.now();for(const c of conns)c.seen=heard;if(mode==='host'&&peer?.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}if(R&&mode!=='menu')awake()});
+const farewell=()=>{if(mode==='host')cast({t:'bye'});if(mode==='client')tx(hostConn,{t:'bye'})};
+addEventListener('pagehide',e=>{if(!e.persisted)farewell()});
 function leave(t=''){
-  const p=peer;peer=hostConn=null;conns=new Set();waiting=[];p?.destroy();
+  farewell();session++;joining=false;dropNet();net('');for(const s of relays){if(s.link)s.link.close();s.link=null}relays=[];conns=new Set();waiting=[];
   mode='menu';R=null;phase='';online=false;players=[];demo();show('home');say(t);
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 }
@@ -447,11 +569,11 @@ function lobby(){
   $('onlineInfo').hidden=!online;$('codeOut').textContent=room;$('bCopy').textContent=canLink?'Copiar enlace':'Copiar código';
   $('nLocal').hidden=online||players.length<2; $('opts').hidden=$('bStart').hidden=mode==='client'; 
   $('wait').hidden=mode!=='client';$('wait').textContent='Esperando a que el anfitrión empiece…';
-  $('plist').replaceChildren(...players.map((p,i)=>{const e=li(p,p.key?(TOUCH?'Toca '+p.key:'Tecla '+p.key):online?(i===0?'Anfitrión':i===me?'Tú':''):TOUCH?'Toca para saltar':'Espacio o clic');
+  $('plist').replaceChildren(...players.map((p,i)=>{const e=li(p,p.key?(TOUCH?'Toca '+p.key:'Tecla '+p.key):online?(i===0?'Anfitrión':i===me?'Tú':p.conn?.relay?'Por servidor':''):TOUCH?'Toca para saltar':'Espacio o clic');
     const c=skinPic(p.skin,96,84);c.className='pic';e.firstChild.replaceWith(c);e.children[1].textContent=p.name+' · '+SKINS[p.skin][3];
-    if(mode==='local'||i===me){const b=document.createElement('button');b.textContent='Cambiar';b.setAttribute('aria-label','Cambiar el mamut de '+p.name);b.onclick=()=>{if(mode==='client')hostConn.send({t:'skin'});else{p.skin=nextSkin(p.skin);lobby()}};e.append(b)}
+    if(mode==='local'||i===me){const b=document.createElement('button');b.textContent='Cambiar';b.disabled=players.length>=SKINS.length;b.setAttribute('aria-label','Cambiar el mamut de '+p.name);b.onclick=()=>{if(mode==='client')tx(hostConn,{t:'skin'});else{p.skin=nextSkin(p.skin);lobby()}};e.append(b)}
     return e}));
-  if(mode==='host')players.forEach((p,i)=>p.conn&&p.conn.send({t:'lobby',players:pub(),opt,me:i}));
+  if(mode==='host')players.forEach((p,i)=>tx(p.conn,{t:'lobby',players:pub(),opt,me:i}));
 }
 function backToLobby(){players=players.filter(p=>!p.bot||false).concat(waiting);waiting=[];lobby()}
 function local(n){
@@ -647,7 +769,7 @@ function draw(dt){
   if(me>=0&&TOUCH&&phase==='count'&&raceNo<2){g.font='22px "Lilita One",sans-serif';g.textAlign='center';g.lineWidth=5;g.strokeStyle='#2b1746';g.fillStyle='#fff';const t='Toca la pantalla para saltar';g.strokeText(t,W/2,H-50);g.fillText(t,W/2,H-50)}
   const big=t=>{g.font=Math.min(120,W/5)+'px "Lilita One",sans-serif';g.textAlign='center';g.lineWidth=18;g.lineJoin='round';g.strokeStyle='#2b1746';g.fillStyle='#fff';g.strokeText(t,W/2,H*.38);g.fillText(t,W/2,H*.38)};
   if(phase==='count')big(String(Math.max(1,Math.ceil(timer-.6)))); else if(phase==='race'&&R.tick<45)big('¡Ya!');
-  if(me===-1&&phase==='race'){g.font='22px "Lilita One",sans-serif';g.textAlign='center';g.fillStyle='#fff';g.fillText('Estás mirando: entras en la próxima partida',W/2,H-50)}
+  if(me===-1&&phase==='race'){g.font='22px "Lilita One",sans-serif';g.textAlign='center';g.fillStyle='#fff';g.fillText('Estás mirando: entras en la próxima carrera',W/2,H-50)}
 }
 
 /* fondo del menú: una carrera de bots */
@@ -670,6 +792,6 @@ let lf=0;(function frame(t){requestAnimationFrame(frame);draw(Math.min(.05,(t-lf
 demo();skins();show('home');
 const h=location.hash.slice(1).toUpperCase();
 if(/^[A-Z0-9]{5}$/.test(h)){$('code').value=h;say('Te han invitado a la sala '+h+'. Elige mamut y pulsa Unirse.')}
-window.juego={P,cam,groundOf,makeRace,step,jump,botThink,get st(){return{mode,phase,R,players,me,total,raceNo,waiting}}};   // para pruebas
+window.juego={P,cut:n=>{if(n)players.find(p=>p.name===n)?.conn?.close();else hostConn?.close()},cam,groundOf,makeRace,step,jump,botThink,get st(){return{mode,phase,R,players,me,total,raceNo,waiting}}};   // para pruebas
 }
 </script></body></html>
